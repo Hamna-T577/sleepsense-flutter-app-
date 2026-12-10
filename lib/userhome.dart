@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sleepsense/add_activity_details.dart';
 import 'package:sleepsense/view_activity_details.dart';
 import 'package:sleepsense/view_profile.dart';
+import 'package:sleepsense/view_reply.dart';
 import 'package:sleepsense/view_sleep_details.dart';
 import 'package:sleepsense/ai/view_ai_fatigue_reports.dart';
 import 'add_complaint.dart';
@@ -41,6 +42,10 @@ class _userhomeState extends State<userhome> {
           ListTile(title: Text('Add complaint'),onTap: (){
             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_complaint()));
           },),
+          ListTile(title: Text('View complaint reply'),onTap: (){
+            Navigator.push(context, MaterialPageRoute(builder: (context)=>view_reply()));
+          },),
+
 
           ListTile(
             leading: Icon(Icons.analytics),
