@@ -269,7 +269,7 @@ class _view_replyState extends State<view_reply> {
         child: SafeArea(
           child: Column(
             children: [
-              _topBar('View Reply', 'Complaint & mentor responses'),
+              _topBar('View Reply', 'Complaint &  responses'),
               _searchBar('Search complaints, replies, dates...'),
               Expanded(
                 child: FutureBuilder<List<Joke>>(
@@ -289,7 +289,7 @@ class _view_replyState extends State<view_reply> {
                       return _empty(
                         icon: Icons.forum_outlined,
                         title: 'No replies yet',
-                        subtitle: 'Your mentor replies will appear here.',
+                        subtitle: 'Your  replies will appear here.',
                       );
                     }
 
@@ -526,10 +526,10 @@ class _view_replyState extends State<view_reply> {
           const SizedBox(height: 14),
 
           // Reply section
-          _sectionLabel('Mentor Reply', Icons.forum_outlined, _mint),
+          _sectionLabel(' Reply', Icons.forum_outlined, _mint),
           const SizedBox(height: 8),
           Text(
-            hasReply ? i.reply : 'Awaiting mentor reply...',
+            hasReply ? i.reply : 'Awaiting  reply...',
             style: TextStyle(
               color: hasReply ? Colors.white : Colors.white.withOpacity(.4),
               fontSize: 14.5,

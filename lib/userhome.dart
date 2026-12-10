@@ -87,14 +87,17 @@
 
 
 
-
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sleepsense/add_activity_details.dart';
 import 'package:sleepsense/view_activity_details.dart';
 import 'package:sleepsense/view_profile.dart';
 import 'package:sleepsense/view_reply.dart';
 import 'package:sleepsense/view_sleep_details.dart';
+import 'package:sleepsense/view_suggestions.dart';
 import 'package:sleepsense/ai/view_ai_fatigue_reports.dart';
 import 'add_complaint.dart';
 import 'add_sleep_details.dart';
@@ -119,11 +122,9 @@ class _userhomeState extends State<userhome> {
   static const Color _amber      = Color(0xFFffb020);
   static const Color _rose       = Color(0xFFff5c7a);
   static const Color _surface    = Color(0xFF151a3d);
-  static const Color _cardBorder = Color(0x1AFFFFFF);
   static const Color _textSub    = Color(0x99FFFFFF);
 
-  // ── Remote images (Unsplash) ────────────────────
-  // Replace with your own asset paths via Image.asset() if you prefer.
+  // ── Decorative images (kept) ────────────────────
   static const String _heroImage =
       'https://images.unsplash.com/photo-1540518614846-7eded433c457?w=900&auto=format&fit=crop&q=80';
   static const String _aiImage =
@@ -132,8 +133,107 @@ class _userhomeState extends State<userhome> {
       'https://images.unsplash.com/photo-1544027993-37dbfe43562a?w=200&auto=format&fit=crop&q=80';
   static const String _spotlightImage =
       'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&auto=format&fit=crop&q=80';
-  static const String _avatarImage =
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80';
+
+  // ── Dynamic user data ──────────────────────────
+  String? _profileImageUrl;     // fetched from /view_profile
+  int _suggestionCount = 0;     // total suggestions from mentor
+  int _lastSeenSuggestionCount = 0; // last seen count (from prefs)
+
+  bool get _hasUnreadSuggestions =>
+      _suggestionCount > _lastSeenSuggestionCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfilePhoto();
+    _checkUnreadSuggestions();
+  }
+
+  // ══════════════════════════════════════════════
+  // 👤 LOAD USER PROFILE PHOTO
+  // ══════════════════════════════════════════════
+  Future<void> _loadProfilePhoto() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ip = prefs.getString("ip").toString();
+      final uid = prefs.getString('uid').toString();
+      final response = await http.post(
+        Uri.parse('$ip/view_profile'),
+        body: {"uid": uid},
+      );
+      final data = json.decode(response.body);
+
+      String? photo;
+      final msg = data["message"];
+      if (msg is List && msg.isNotEmpty) {
+        photo = msg[0]["photo"]?.toString();
+      } else if (msg is Map) {
+        photo = msg["photo"]?.toString();
+      }
+
+      if (photo != null &&
+          photo.isNotEmpty &&
+          photo != 'null' &&
+          photo != 'None') {
+        if (!photo.startsWith('http')) {
+          // Strip /myapp suffix so media URLs resolve from server root
+          String base = ip.endsWith('/myapp')
+              ? ip.substring(0, ip.length - 6)
+              : ip;
+          if (!photo.startsWith('/')) photo = '/$photo';
+          photo = '$base$photo';
+        }
+        if (mounted) setState(() => _profileImageUrl = photo);
+      }
+    } catch (_) {
+      // Silent fallback to gradient avatar
+    }
+  }
+
+  // ══════════════════════════════════════════════
+  // 🔔 CHECK UNREAD SUGGESTIONS
+  // ══════════════════════════════════════════════
+  Future<void> _checkUnreadSuggestions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ip = prefs.getString("ip").toString();
+      final uid = prefs.getString('uid').toString();
+      final response = await http.post(
+        Uri.parse('$ip/view_suggestions'),
+        body: {"uid": uid},
+      );
+      final data = json.decode(response.body);
+      final count = (data["message"] as List).length;
+      final lastSeen = prefs.getInt('lastSeenSuggestionCount') ?? 0;
+
+      if (mounted) {
+        setState(() {
+          _suggestionCount = count;
+          _lastSeenSuggestionCount = lastSeen;
+        });
+      }
+    } catch (_) {
+      // Silent fail — badge simply won't show
+    }
+  }
+
+  // ══════════════════════════════════════════════
+  // 💡 OPEN SUGGESTIONS (marks as seen)
+  // ══════════════════════════════════════════════
+  Future<void> _openSuggestions() async {
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      Navigator.of(context).pop();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('lastSeenSuggestionCount', _suggestionCount);
+    if (mounted) {
+      setState(() => _lastSeenSuggestionCount = _suggestionCount);
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const view_suggestions()),
+    );
+  }
 
   String get _greeting {
     final h = DateTime.now().hour;
@@ -202,8 +302,10 @@ class _userhomeState extends State<userhome> {
 
     if (!mounted) return;
     if (ok == true) {
-      // TODO: If you use named routes, swap this for:
-      // Navigator.of(context).pushNamedAndRemoveUntil('/login', (r) => false);
+      // Clear suggestion-seen state so next user starts fresh
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('lastSeenSuggestionCount');
+      if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
@@ -255,6 +357,46 @@ class _userhomeState extends State<userhome> {
     );
   }
 
+  // ── Avatar widget — uses uploaded photo or gradient fallback ──
+  Widget _buildAvatar({double size = 46, double iconSize = 26}) {
+    Widget fallback = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [_violet, _cyan]),
+      ),
+      child: Icon(Icons.person, color: Colors.white, size: iconSize),
+    );
+
+    Widget child;
+    if (_profileImageUrl != null && _profileImageUrl!.isNotEmpty) {
+      child = Image.network(
+        _profileImageUrl!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        loadingBuilder: (_, c, progress) => progress == null
+            ? c
+            : Container(
+          color: _surface,
+          child: Center(
+            child: SizedBox(
+              width: size * .35,
+              height: size * .35,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation(_cyan.withOpacity(.7)),
+              ),
+            ),
+          ),
+        ),
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    } else {
+      child = fallback;
+    }
+
+    return ClipOval(child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -274,7 +416,11 @@ class _userhomeState extends State<userhome> {
           child: RefreshIndicator(
             color: _cyan,
             backgroundColor: _surface,
-            onRefresh: () async => setState(() {}),
+            onRefresh: () async {
+              await _loadProfilePhoto();
+              await _checkUnreadSuggestions();
+              if (mounted) setState(() {});
+            },
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics()),
@@ -314,6 +460,44 @@ class _userhomeState extends State<userhome> {
                       _actionCard('Replies', 'Mentor responses & tips',
                           Icons.forum_rounded, _violet,
                               () => _open(const view_reply())),
+
+                      // ✅ NEW: Suggestions (with unread dot)
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          _actionCard('Suggestions',
+                              'Personalised tips from your mentor',
+                              Icons.lightbulb_outline_rounded, _amber,
+                              _openSuggestions),
+                          if (_hasUnreadSuggestions)
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: _amber,
+                                  shape: BoxShape.circle,
+                                  border:
+                                  Border.all(color: _bgDark, width: 2),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: _amber.withOpacity(.6),
+                                      blurRadius: 8,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+
+                      // ✅ NEW: AI Reports as 8th (keeps grid clean 4×2)
+                      _actionCard('AI Reports', 'Fatigue forecast & risk score',
+                          Icons.auto_awesome_rounded, _violet,
+                              () => _open(const ViewAiFatigueReports())),
                     ]),
                   ),
                 ),
@@ -353,20 +537,7 @@ class _userhomeState extends State<userhome> {
                       offset: const Offset(0, 6)),
                 ],
               ),
-              child: ClipOval(
-                child: _netImage(
-                  _avatarImage,
-                  width: 46,
-                  height: 46,
-                  fallback: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(colors: [_violet, _cyan]),
-                    ),
-                    child:
-                    const Icon(Icons.person, color: Colors.white, size: 26),
-                  ),
-                ),
-              ),
+              child: _buildAvatar(size: 46, iconSize: 26),
             ),
           ),
           const SizedBox(width: 12),
@@ -389,10 +560,71 @@ class _userhomeState extends State<userhome> {
               ],
             ),
           ),
-          _iconBtn(Icons.notifications_none_rounded, () {}),
+          // ✅ NEW: notification icon with unread badge → opens suggestions
+          _notificationBtn(),
           const SizedBox(width: 8),
           _iconBtn(Icons.logout_rounded, _logout, danger: true),
         ],
+      ),
+    );
+  }
+
+  // ── Notification button (opens Suggestions + badge) ──
+  Widget _notificationBtn() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _openSuggestions,
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _hasUnreadSuggestions
+                      ? _amber.withOpacity(.5)
+                      : Colors.white.withOpacity(.1),
+                ),
+              ),
+              child: Icon(
+                _hasUnreadSuggestions
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_none_rounded,
+                color: _hasUnreadSuggestions
+                    ? _amber
+                    : Colors.white.withOpacity(.85),
+                size: 20,
+              ),
+            ),
+            // ✅ Yellow badge on top-right when unread
+            if (_hasUnreadSuggestions)
+              Positioned(
+                top: -2,
+                right: -2,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: _amber,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _bgDark, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _amber.withOpacity(.7),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -419,7 +651,7 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Hero card (with image background) ───────────
+  // ── Hero card ───────────────────────────────────
   Widget _buildHeroCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -427,11 +659,9 @@ class _userhomeState extends State<userhome> {
         borderRadius: BorderRadius.circular(22),
         child: Stack(
           children: [
-            // Background photo
             Positioned.fill(
               child: _netImage(_heroImage, fit: BoxFit.cover),
             ),
-            // Dark gradient overlay for text readability
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
@@ -447,7 +677,6 @@ class _userhomeState extends State<userhome> {
                 ),
               ),
             ),
-            // Content
             Padding(
               padding: const EdgeInsets.all(22),
               child: Column(
@@ -508,8 +737,10 @@ class _userhomeState extends State<userhome> {
                               child: CircularProgressIndicator(
                                 value: 0.82,
                                 strokeWidth: 9,
-                                backgroundColor: Colors.white.withOpacity(.1),
-                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                backgroundColor:
+                                Colors.white.withOpacity(.1),
+                                valueColor:
+                                const AlwaysStoppedAnimation<Color>(
                                     _cyan),
                                 strokeCap: StrokeCap.round,
                               ),
@@ -674,7 +905,7 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── AI card (with thumbnail image) ─────────────
+  // ── AI card ─────────────────────────────────────
   Widget _buildAICard() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -687,11 +918,9 @@ class _userhomeState extends State<userhome> {
             borderRadius: BorderRadius.circular(20),
             child: Stack(
               children: [
-                // Background image
                 Positioned.fill(
                   child: _netImage(_aiImage, fit: BoxFit.cover),
                 ),
-                // Dark violet overlay
                 Positioned.fill(
                   child: Container(
                     decoration: BoxDecoration(
@@ -707,7 +936,6 @@ class _userhomeState extends State<userhome> {
                     ),
                   ),
                 ),
-                // Content
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Row(
@@ -761,7 +989,7 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Wellness Spotlight (NEW — big image banner) ─
+  // ── Wellness spotlight ──────────────────────────
   Widget _buildSpotlightCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
@@ -771,11 +999,9 @@ class _userhomeState extends State<userhome> {
           height: 170,
           child: Stack(
             children: [
-              // Big background image
               Positioned.fill(
                 child: _netImage(_spotlightImage, fit: BoxFit.cover),
               ),
-              // Gradient overlay bottom → top
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(
@@ -791,7 +1017,6 @@ class _userhomeState extends State<userhome> {
                   ),
                 ),
               ),
-              // Text + chip
               Positioned(
                 left: 18,
                 right: 18,
@@ -841,7 +1066,7 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Tip card (with circular image) ──────────────
+  // ── Tip card ────────────────────────────────────
   Widget _buildTipCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -962,7 +1187,7 @@ class _userhomeState extends State<userhome> {
       child: SafeArea(
         child: Column(
           children: [
-            // Header with avatar image + background
+            // Header with user avatar
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
@@ -977,8 +1202,8 @@ class _userhomeState extends State<userhome> {
                   ],
                 ),
                 border: Border(
-                    bottom:
-                    BorderSide(color: Colors.white.withOpacity(.08))),
+                    bottom: BorderSide(
+                        color: Colors.white.withOpacity(.08))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -997,21 +1222,7 @@ class _userhomeState extends State<userhome> {
                             offset: const Offset(0, 8)),
                       ],
                     ),
-                    child: ClipOval(
-                      child: _netImage(
-                        _avatarImage,
-                        width: 60,
-                        height: 60,
-                        fallback: Container(
-                          decoration: const BoxDecoration(
-                            gradient:
-                            LinearGradient(colors: [_violet, _cyan]),
-                          ),
-                          child: const Icon(Icons.person,
-                              color: Colors.white, size: 30),
-                        ),
-                      ),
-                    ),
+                    child: _buildAvatar(size: 60, iconSize: 30),
                   ),
                   const SizedBox(height: 12),
                   const Text('SleepSense',
@@ -1054,6 +1265,39 @@ class _userhomeState extends State<userhome> {
                   _drawerDivider('Insights'),
                   _drawerItem(Icons.auto_awesome, 'AI Fatigue Reports',
                           () => _open(const ViewAiFatigueReports())),
+
+                  // ✅ NEW: Suggestions in drawer (with count badge)
+                  ListTile(
+                    onTap: _openSuggestions,
+                    leading: Icon(Icons.lightbulb_outline_rounded,
+                        color: Colors.white.withOpacity(.8), size: 22),
+                    title: Text('View Suggestions',
+                        style: TextStyle(
+                            color: Colors.white.withOpacity(.85),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600)),
+                    trailing: _hasUnreadSuggestions
+                        ? Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: _amber,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('$_suggestionCount',
+                          style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800)),
+                    )
+                        : null,
+                    contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                    hoverColor: Colors.white.withOpacity(.06),
+                  ),
+
                   _drawerDivider('Support'),
                   _drawerItem(Icons.feedback_rounded, 'Send Complaint',
                           () => _open(const add_complaint())),

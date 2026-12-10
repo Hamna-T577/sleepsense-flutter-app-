@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sleepsense/userhome.dart';
+
+import 'edit_profile.dart';
 class view_profile extends StatefulWidget {
   const view_profile({super.key});
 
@@ -16,6 +18,7 @@ class _view_profileState extends State<view_profile> {
 
   TextEditingController searchController = TextEditingController();
   String searchText = "";
+  Joke? _currentProfile;
 
   Future<List<Joke>> _getJokes() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -89,7 +92,10 @@ class _view_profileState extends State<view_profile> {
                     item.photo.toString().toLowerCase().contains(searchText);
 
                   }).toList();
-
+                  // Save the user's profile so the FAB can pass it to edit_profile
+                  if (snapshot.data.isNotEmpty) {
+                    _currentProfile = snapshot.data[0];
+                  }
                   return ListView.builder(
                     itemCount: filteredData.length,
                     itemBuilder: (BuildContext context, int index) {
@@ -175,12 +181,22 @@ class _view_profileState extends State<view_profile> {
       //   child: Icon(Icons.add),
       //   onPressed: () {
       //     Navigator.push(context, MaterialPageRoute(
-      //         builder: (context)=>user_send_complaint(
+      //         builder: (context)=>edit_profile(
       //         )));
       //   },
       //
       // ),
-
+      floatingActionButton: FloatingActionButton(
+        child: const Icon(Icons.edit),   // ← was Icons.add
+        onPressed: () async {
+          if (_currentProfile == null) return;
+          // Wait for edit_profile to finish, then refresh this page
+          await Navigator.push(context, MaterialPageRoute(
+            builder: (context) => edit_profile(profile: _currentProfile!),
+          ));
+          if (mounted) setState(() {});   // triggers FutureBuilder to reload
+        },
+      ),
     );
   }
 
