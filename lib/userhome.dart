@@ -1,92 +1,3 @@
-// import 'package:flutter/material.dart';
-// import 'package:sleepsense/add_activity_details.dart';
-// import 'package:sleepsense/view_activity_details.dart';
-// import 'package:sleepsense/view_profile.dart';
-// import 'package:sleepsense/view_reply.dart';
-// import 'package:sleepsense/view_sleep_details.dart';
-// import 'package:sleepsense/ai/view_ai_fatigue_reports.dart';
-// import 'package:sleepsense/view_suggestions.dart';
-// import 'add_complaint.dart';
-// import 'add_sleep_details.dart';
-// class userhome extends StatefulWidget {
-//   const userhome({super.key});
-//
-//   @override
-//   State<userhome> createState() => _userhomeState();
-// }
-//
-// class _userhomeState extends State<userhome> {
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       appBar: AppBar(title: Text('Userhome'),),
-//       drawer: Drawer(
-//         child: Column(children: [
-//           ListTile(title: Text("home"), onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>userhome()));
-//           },),
-//           ListTile(title: Text('Profile'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_profile()));
-//           },),
-//           ListTile(title: Text('add sleep details'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_sleep_details()));
-//           },),
-//           ListTile(title: Text('view sleep details'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_sleep_details()));
-//           },),
-//           ListTile(title: Text('add activity details'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_activity_details()));
-//           },),
-//           ListTile(title: Text('view activity details'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_activity_details()));
-//           },),
-//           ListTile(title: Text('Add complaint'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_complaint()));
-//           },),
-//
-//           ListTile(title: Text('View complaint reply'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=> view_suggestions()));
-//           },),
-//
-//           ListTile(title: Text('View complaint reply'),onTap: (){
-//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_reply()));
-//           },),
-//
-//
-//           ListTile(
-//             leading: Icon(Icons.analytics),
-//             title: Text('View AI Fatigue Reports'),
-//             onTap: () {
-//               Navigator.push(
-//                 context,
-//                 MaterialPageRoute(
-//                   builder: (context) => ViewAiFatigueReports(),
-//                 ),
-//               );
-//             },
-//           ),
-//
-//
-//         ],),
-//
-//
-//         ),
-//
-//       );
-//
-//
-//
-//   }
-// }
-
-
-
-
-
-
-
-
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -135,7 +46,7 @@ class _userhomeState extends State<userhome> {
       'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&auto=format&fit=crop&q=80';
 
   // ── Dynamic user data ──────────────────────────
-  String? _profileImageUrl;     // fetched from /view_profile
+  String? _profileImageUrl;     // fetched from /user_view_profile
   int _suggestionCount = 0;     // total suggestions from mentor
   int _lastSeenSuggestionCount = 0; // last seen count (from prefs)
 
@@ -158,7 +69,7 @@ class _userhomeState extends State<userhome> {
       final ip = prefs.getString("ip").toString();
       final uid = prefs.getString('uid').toString();
       final response = await http.post(
-        Uri.parse('$ip/view_profile'),
+        Uri.parse('$ip/user_view_profile'),   // ← FIXED endpoint
         body: {"uid": uid},
       );
       final data = json.decode(response.body);
