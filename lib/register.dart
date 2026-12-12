@@ -447,7 +447,6 @@
 
 
 
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -459,6 +458,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'login.dart';
 
@@ -793,12 +793,10 @@ class _registerState extends State<register> {
   // 🚀 SUBMIT
   // ══════════════════════════════════════════════
   Future<void> _submit() async {
-    // 1. Validate all form fields first
     if (!_formKey.currentState!.validate()) {
       _showSnack("Please fix the highlighted fields", _amber);
       return;
     }
-    // 2. Then check location and file
     if (selectedLocation == null) {
       _showSnack("Please pick your location on the map", _amber);
       return;
@@ -1134,10 +1132,24 @@ class _registerState extends State<register> {
                                     },
                                   ),
                                   children: [
+                                    // ✅ OSM-COMPLIANT TILE LAYER
                                     TileLayer(
                                       urlTemplate:
-                                      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      userAgentPackageName: 'com.example.sleepsense',
+                                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                      'com.sleepsense.app',
+                                      maxNativeZoom: 19,
+                                    ),
+                                    // ✅ REQUIRED ATTRIBUTION
+                                    const RichAttributionWidget(
+                                      alignment:
+                                      AttributionAlignment.bottomLeft,
+                                      attributions: [
+                                        TextSourceAttribution(
+                                          '© OpenStreetMap contributors',
+                                          prependCopyright: false,
+                                        ),
+                                      ],
                                     ),
                                     if (selectedLocation != null)
                                       MarkerLayer(
@@ -1457,14 +1469,22 @@ class _LocationPickerState extends State<LocationPicker> {
           onTap: (_, point) => setState(() => picked = point),
         ),
         children: [
+          // ✅ OSM-COMPLIANT TILE LAYER
           TileLayer(
-            urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.example.sleepsense',
-
-
-
-
-
+            urlTemplate:
+            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.sleepsense.app',
+            maxNativeZoom: 19,
+          ),
+          // ✅ REQUIRED ATTRIBUTION
+          const RichAttributionWidget(
+            alignment: AttributionAlignment.bottomLeft,
+            attributions: [
+              TextSourceAttribution(
+                '© OpenStreetMap contributors',
+                prependCopyright: false,
+              ),
+            ],
           ),
           MarkerLayer(
             markers: [

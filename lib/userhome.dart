@@ -1,3 +1,90 @@
+// import 'package:flutter/material.dart';
+// import 'package:sleepsense/add_activity_details.dart';
+// import 'package:sleepsense/view_activity_details.dart';
+// import 'package:sleepsense/view_profile.dart';
+// import 'package:sleepsense/view_reply.dart';
+// import 'package:sleepsense/view_sleep_details.dart';
+// import 'package:sleepsense/ai/view_ai_fatigue_reports.dart';
+// import 'package:sleepsense/view_suggestions.dart';
+// import 'add_complaint.dart';
+// import 'add_sleep_details.dart';
+// class userhome extends StatefulWidget {
+//   const userhome({super.key});
+//
+//   @override
+//   State<userhome> createState() => _userhomeState();
+// }
+//
+// class _userhomeState extends State<userhome> {
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       appBar: AppBar(title: Text('Userhome'),),
+//       drawer: Drawer(
+//         child: Column(children: [
+//           ListTile(title: Text("home"), onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>userhome()));
+//           },),
+//           ListTile(title: Text('Profile'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_profile()));
+//           },),
+//           ListTile(title: Text('add sleep details'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_sleep_details()));
+//           },),
+//           ListTile(title: Text('view sleep details'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_sleep_details()));
+//           },),
+//           ListTile(title: Text('add activity details'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_activity_details()));
+//           },),
+//           ListTile(title: Text('view activity details'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_activity_details()));
+//           },),
+//           ListTile(title: Text('Add complaint'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>add_complaint()));
+//           },),
+//
+//           ListTile(title: Text('View complaint reply'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=> view_suggestions()));
+//           },),
+//
+//           ListTile(title: Text('View complaint reply'),onTap: (){
+//             Navigator.push(context, MaterialPageRoute(builder: (context)=>view_reply()));
+//           },),
+//
+//
+//           ListTile(
+//             leading: Icon(Icons.analytics),
+//             title: Text('View AI Fatigue Reports'),
+//             onTap: () {
+//               Navigator.push(
+//                 context,
+//                 MaterialPageRoute(
+//                   builder: (context) => ViewAiFatigueReports(),
+//                 ),
+//               );
+//             },
+//           ),
+//
+//
+//         ],),
+//
+//
+//         ),
+//
+//       );
+//
+//
+//
+//   }
+// }
+
+
+
+
+
+
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,6 +92,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sleepsense/add_activity_details.dart';
 import 'package:sleepsense/view_activity_details.dart';
+import 'package:sleepsense/view_mentors.dart';          // ← NEW import
 import 'package:sleepsense/view_profile.dart';
 import 'package:sleepsense/view_reply.dart';
 import 'package:sleepsense/view_sleep_details.dart';
@@ -46,9 +134,9 @@ class _userhomeState extends State<userhome> {
       'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&auto=format&fit=crop&q=80';
 
   // ── Dynamic user data ──────────────────────────
-  String? _profileImageUrl;     // fetched from /user_view_profile
-  int _suggestionCount = 0;     // total suggestions from mentor
-  int _lastSeenSuggestionCount = 0; // last seen count (from prefs)
+  String? _profileImageUrl;
+  int _suggestionCount = 0;
+  int _lastSeenSuggestionCount = 0;
 
   bool get _hasUnreadSuggestions =>
       _suggestionCount > _lastSeenSuggestionCount;
@@ -69,7 +157,7 @@ class _userhomeState extends State<userhome> {
       final ip = prefs.getString("ip").toString();
       final uid = prefs.getString('uid').toString();
       final response = await http.post(
-        Uri.parse('$ip/user_view_profile'),   // ← FIXED endpoint
+        Uri.parse('$ip/user_view_profile'),
         body: {"uid": uid},
       );
       final data = json.decode(response.body);
@@ -87,7 +175,6 @@ class _userhomeState extends State<userhome> {
           photo != 'null' &&
           photo != 'None') {
         if (!photo.startsWith('http')) {
-          // Strip /myapp suffix so media URLs resolve from server root
           String base = ip.endsWith('/myapp')
               ? ip.substring(0, ip.length - 6)
               : ip;
@@ -96,9 +183,7 @@ class _userhomeState extends State<userhome> {
         }
         if (mounted) setState(() => _profileImageUrl = photo);
       }
-    } catch (_) {
-      // Silent fallback to gradient avatar
-    }
+    } catch (_) {}
   }
 
   // ══════════════════════════════════════════════
@@ -123,9 +208,7 @@ class _userhomeState extends State<userhome> {
           _lastSeenSuggestionCount = lastSeen;
         });
       }
-    } catch (_) {
-      // Silent fail — badge simply won't show
-    }
+    } catch (_) {}
   }
 
   // ══════════════════════════════════════════════
@@ -154,7 +237,6 @@ class _userhomeState extends State<userhome> {
     return 'Good Night';
   }
 
-  // ── Navigation helpers ──────────────────────────
   void _open(Widget page) {
     if (_scaffoldKey.currentState?.isDrawerOpen == true) {
       Navigator.of(context).pop();
@@ -213,7 +295,6 @@ class _userhomeState extends State<userhome> {
 
     if (!mounted) return;
     if (ok == true) {
-      // Clear suggestion-seen state so next user starts fresh
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('lastSeenSuggestionCount');
       if (!mounted) return;
@@ -221,7 +302,6 @@ class _userhomeState extends State<userhome> {
     }
   }
 
-  // ── Reusable network image with graceful fallback ──
   Widget _netImage(
       String url, {
         BoxFit fit = BoxFit.cover,
@@ -268,7 +348,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Avatar widget — uses uploaded photo or gradient fallback ──
   Widget _buildAvatar({double size = 46, double iconSize = 26}) {
     Widget fallback = Container(
       decoration: const BoxDecoration(
@@ -372,7 +451,7 @@ class _userhomeState extends State<userhome> {
                           Icons.forum_rounded, _violet,
                               () => _open(const view_reply())),
 
-                      // ✅ NEW: Suggestions (with unread dot)
+                      // ✅ Suggestions (with unread dot)
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
@@ -405,10 +484,17 @@ class _userhomeState extends State<userhome> {
                         ],
                       ),
 
-                      // ✅ NEW: AI Reports as 8th (keeps grid clean 4×2)
                       _actionCard('AI Reports', 'Fatigue forecast & risk score',
                           Icons.auto_awesome_rounded, _violet,
                               () => _open(const ViewAiFatigueReports())),
+
+                      // ✅ NEW: View Mentors (9th card)
+                      _actionCard(
+                          'View Mentors',
+                          'Browse approved mentors & their location',
+                          Icons.supervisor_account_rounded,
+                          _cyan,
+                              () => _open(const view_mentors())),
                     ]),
                   ),
                 ),
@@ -471,7 +557,6 @@ class _userhomeState extends State<userhome> {
               ],
             ),
           ),
-          // ✅ NEW: notification icon with unread badge → opens suggestions
           _notificationBtn(),
           const SizedBox(width: 8),
           _iconBtn(Icons.logout_rounded, _logout, danger: true),
@@ -480,7 +565,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Notification button (opens Suggestions + badge) ──
   Widget _notificationBtn() {
     return Material(
       color: Colors.transparent,
@@ -512,7 +596,6 @@ class _userhomeState extends State<userhome> {
                 size: 20,
               ),
             ),
-            // ✅ Yellow badge on top-right when unread
             if (_hasUnreadSuggestions)
               Positioned(
                 top: -2,
@@ -562,7 +645,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Hero card ───────────────────────────────────
   Widget _buildHeroCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
@@ -730,7 +812,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Section title ───────────────────────────────
   Widget _buildSectionTitle(String title, String subtitle) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 14),
@@ -754,7 +835,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Action card ─────────────────────────────────
   Widget _actionCard(String title, String subtitle, IconData icon,
       Color accent, VoidCallback onTap) {
     return Material(
@@ -816,7 +896,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── AI card ─────────────────────────────────────
   Widget _buildAICard() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -900,7 +979,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Wellness spotlight ──────────────────────────
   Widget _buildSpotlightCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
@@ -977,7 +1055,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Tip card ────────────────────────────────────
   Widget _buildTipCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -1027,7 +1104,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Bottom navigation ───────────────────────────
   Widget _buildBottomNav() {
     return Container(
       decoration: BoxDecoration(
@@ -1086,7 +1162,6 @@ class _userhomeState extends State<userhome> {
     );
   }
 
-  // ── Drawer ──────────────────────────────────────
   Widget _buildDrawer() {
     return Drawer(
       backgroundColor: _bgDark,
@@ -1177,7 +1252,7 @@ class _userhomeState extends State<userhome> {
                   _drawerItem(Icons.auto_awesome, 'AI Fatigue Reports',
                           () => _open(const ViewAiFatigueReports())),
 
-                  // ✅ NEW: Suggestions in drawer (with count badge)
+                  // ✅ Suggestions in drawer (with count badge)
                   ListTile(
                     onTap: _openSuggestions,
                     leading: Icon(Icons.lightbulb_outline_rounded,
@@ -1214,6 +1289,10 @@ class _userhomeState extends State<userhome> {
                           () => _open(const add_complaint())),
                   _drawerItem(Icons.forum_rounded, 'View Replies',
                           () => _open(const view_reply())),
+
+                  // ✅ NEW: View Mentors (drawer entry)
+                  _drawerItem(Icons.supervisor_account_rounded,
+                      'View Mentors', () => _open(const view_mentors())),
                 ],
               ),
             ),
