@@ -1137,7 +1137,7 @@ class _registerState extends State<register> {
                                     TileLayer(
                                       urlTemplate:
                                       'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      subdomains: const ['a', 'b', 'c'],
+                                      userAgentPackageName: 'com.example.sleepsense',
                                     ),
                                     if (selectedLocation != null)
                                       MarkerLayer(
@@ -1459,6 +1459,12 @@ class _LocationPickerState extends State<LocationPicker> {
         children: [
           TileLayer(
             urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.sleepsense',
+
+
+
+
+
           ),
           MarkerLayer(
             markers: [
@@ -1480,3 +1486,4 @@ class _LocationPickerState extends State<LocationPicker> {
   }
 }
 /* 📍📍📍 LOCATION PICKER SCREEN END 📍📍📍 */
+
